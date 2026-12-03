@@ -1,0 +1,84 @@
+# CONCEPT DEMO ONLY: a bare ReplicaSet, to show the controller that actually does the healing.
+# The real app uses k8s/deployment.yaml, which creates and manages a ReplicaSet like this one
+# and adds rolling updates and rollbacks on top.
+#
+#   kubectl apply -f k8s/replicaset.yaml
+#   kubectl -n kubeheal get rs,pods -l app.kubernetes.io/instance=kubeheal-rs-demo
+#   kubectl -n kubeheal delete pod <one of them>       # watch a replacement appear
+#   kubectl -n kubeheal scale rs kubeheal-rs-demo --replicas=1
+#   kubectl delete -f k8s/replicaset.yaml
+#
+# Its labels differ from the Deployment's (instance=kubeheal-rs-demo), so the two controllers
+# never adopt each other's pods and the Service never routes to these pods.
+apiVersion: apps/v1
+kind: ReplicaSet
+metadata:
+  name: kubeheal-rs-demo
+  namespace: kubeheal
+  labels:
+    app.kubernetes.io/name: kubeheal
+    app.kubernetes.io/instance: kubeheal-rs-demo
+    app.kubernetes.io/part-of: kubeheal
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: kubeheal
+      app.kubernetes.io/instance: kubeheal-rs-demo
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: kubeheal
+        app.kubernetes.io/instance: kubeheal-rs-demo
+        app.kubernetes.io/part-of: kubeheal
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: kubeheal
+          # A bare ReplicaSet has no `set image` rollout, so pin the tag here by hand.
+          image: docker.io/sl1ngsh0t/kubeheal:8db2d06
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 32Mi

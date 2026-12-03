@@ -1,0 +1,110 @@
+# The Deployment owns a ReplicaSet, and the ReplicaSet keeps exactly 3 pods alive.
+# Probe timing drives the demo: tune it here and only here.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kubeheal
+  namespace: kubeheal
+  labels:
+    app.kubernetes.io/name: kubeheal
+    app.kubernetes.io/instance: kubeheal
+    app.kubernetes.io/component: api
+    app.kubernetes.io/part-of: kubeheal
+spec:
+  replicas: 3
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: kubeheal
+      app.kubernetes.io/instance: kubeheal
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0   # never drop below 3 ready pods during a deploy
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: kubeheal
+        app.kubernetes.io/instance: kubeheal
+        app.kubernetes.io/component: api
+        app.kubernetes.io/part-of: kubeheal
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 15
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: kubeheal
+          # Tag is set in kustomization.yaml (Ansible) or by `kubectl set image` (Jenkins). Never :latest.
+          image: docker.io/sl1ngsh0t/kubeheal
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: STARTUP_DELAY_S
+              value: "5"
+            - name: CHAOS_ENABLED
+              value: "true"   # demo cluster only; the image defaults to false
+          # Readiness: "send me traffic?" Failing it removes the pod from the Service, no restart.
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 3
+            timeoutSeconds: 1
+            failureThreshold: 1
+            successThreshold: 1
+          # Startup: holds off liveness until the process answers at all. Python imports are slow
+          # under a 250m CPU limit on a busy laptop. Without this, liveness could kill a pod
+          # that is still starting. Budget: 30 x 2 s = 60 s.
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 2
+            timeoutSeconds: 2
+            failureThreshold: 30
+          # Liveness: "is the process broken?" 3 failures x 5 s => container restart in ~15 s.
+          # It must never check downstream dependencies, or a DB blip would restart every pod.
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 3
+          lifecycle:
+            # On delete, keep serving for a moment so kube-proxy can drop this pod from the
+            # Service before Uvicorn stops accepting connections (zero failed requests in D1).
+            preStop:
+              sleep:
+                seconds: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 250m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 32Mi

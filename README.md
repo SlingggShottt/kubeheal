@@ -14,7 +14,26 @@ provisioned (with Prometheus, Grafana and Jenkins) by Ansible, and shipped throu
 
 ## Quick start
 
-_To be filled in as each phase lands (prerequisites → `ansible-playbook ansible/site.yml` → demo)._
+_The one-command Ansible setup lands in Phase 3. Until then:_
+
+```bash
+# 1. Run the app locally
+docker compose up --build              # http://localhost:8080/  and  /docs
+
+# 2. Deploy to minikube. The manifests expect the image tag in k8s/kustomization.yaml.
+#    Once that tag is on Docker Hub, skip the build + load lines.
+minikube start --driver=docker --memory=4096 --cpus=4
+SHA=$(grep newTag k8s/kustomization.yaml | cut -d'"' -f2)
+docker build --build-arg APP_VERSION=$SHA -t docker.io/sl1ngsh0t/kubeheal:$SHA .
+minikube image load docker.io/sl1ngsh0t/kubeheal:$SHA
+kubectl apply -k k8s/
+kubectl -n kubeheal rollout status deploy/kubeheal
+curl http://$(minikube ip):30080/
+
+# 3. Watch it heal
+kubectl -n kubeheal get pods -w                      # in one terminal
+kubectl -n kubeheal delete pod <any kubeheal pod>    # in another
+```
 
 ## Documentation
 

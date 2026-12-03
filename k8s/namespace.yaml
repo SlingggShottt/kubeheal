@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kubeheal
+  labels:
+    app.kubernetes.io/name: kubeheal
+    app.kubernetes.io/part-of: kubeheal
+    # Enforce the "restricted" Pod Security Standard: our pods are non-root, read-only, no caps.
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/warn: restricted

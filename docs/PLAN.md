@@ -89,7 +89,7 @@ for D1, D3 and D4 is 0 failed requests with 3 replicas. That number is the "proo
 
 ### P0 Setup (all)
 - [x] Create the `kubeheal` folder, `git init`, first commit with the scaffold
-- [ ] Create a public GitHub repo `kubeheal` on the owner's account, add teammates as collaborators, push
+- [x] Create a public GitHub repo `kubeheal` on the owner's account, add teammates as collaborators, push
 - [ ] Create a Docker Hub repo `sl1ngsh0t/kubeheal` and an access token for CI
 - [ ] `pipx install ansible-core` + `pipx inject ansible-core kubernetes docker`
 - [ ] Install Helm
@@ -103,10 +103,10 @@ for D1, D3 and D4 is 0 failed requests with 3 replicas. That number is the "proo
 - [x] Image size and startup time recorded (SPEC NFR-1, NFR-2)
 
 ### P2 Kubernetes (M2)
-- [ ] `k8s/namespace.yaml`, `deployment.yaml` (3 replicas, probes, limits, Downward API `POD_NAME`)
-- [ ] `k8s/service.yaml` (NodePort 30080)
-- [ ] `k8s/replicaset.yaml`: bare ReplicaSet for explaining the concept
-- [ ] D1–D4 performed by hand, with screenshots of `kubectl get pods -w`, `kubectl describe pod` (probe events),
+- [x] `k8s/namespace.yaml`, `deployment.yaml` (3 replicas, probes, limits, Downward API `POD_NAME`)
+- [x] `k8s/service.yaml` (NodePort 30080)
+- [x] `k8s/replicaset.yaml`: bare ReplicaSet for explaining the concept
+- [ ] D1–D4 performed by hand (**done 3 Dec, see RESULTS.md**; screenshots still to take), with screenshots of `kubectl get pods -w`, `kubectl describe pod` (probe events),
       and `kubectl get rs`
 
 ### P3 Ansible + Monitoring (M2)
@@ -116,7 +116,7 @@ for D1, D3 and D4 is 0 failed requests with 3 replicas. That number is the "proo
 - [ ] Role `jenkins`: build `jenkins/Dockerfile`, run the container on :8090 with the needed mounts
 - [ ] Role `app`: apply the k8s manifests, wait for rollout
 - [ ] Role `chaos_test` (tag `chaos`): delete a pod, **assert** that ready replicas return to 3 within N seconds
-- [ ] `ServiceMonitor` for the app's `/metrics`
+- [x] `ServiceMonitor` for the app's `/metrics`
 - [ ] Grafana dashboard: ready pods, restarts, pod age, request rate, 5xx rate
 
 ### P4 CI/CD (M3)

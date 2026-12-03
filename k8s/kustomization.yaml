@@ -1,0 +1,12 @@
+# kubectl apply -k k8s/   (namespace + Deployment + Service)
+# Not included on purpose: replicaset.yaml (concept demo, apply by hand) and
+# servicemonitor.yaml (needs the Prometheus CRDs, applied by the monitoring role).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - deployment.yaml
+  - service.yaml
+images:
+  - name: docker.io/sl1ngsh0t/kubeheal
+    newTag: "8db2d06"   # bootstrap tag; Jenkins moves the live Deployment on with kubectl set image

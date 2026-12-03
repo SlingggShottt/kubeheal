@@ -1,0 +1,23 @@
+# Tells Prometheus (kube-prometheus-stack) to scrape the app's /metrics.
+# Needs the monitoring.coreos.com CRDs, so it is applied by the Ansible `monitoring` role
+# after the Helm chart is installed, not by `kubectl apply -k k8s/`.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: kubeheal
+  namespace: kubeheal
+  labels:
+    app.kubernetes.io/name: kubeheal
+    app.kubernetes.io/part-of: kubeheal
+    release: kps   # matches the Helm release name, in case the selector is left at its default
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: kubeheal
+      app.kubernetes.io/instance: kubeheal
+  namespaceSelector:
+    matchNames: [kubeheal]
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 5s   # fast enough to see a pod disappear and come back on the dashboard
