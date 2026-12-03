@@ -109,7 +109,7 @@ def create_app(
     healthy_gauge.set_function(lambda: 0 if chaos.unhealthy else 1)
 
     def is_ready() -> bool:
-        return uptime() >= settings.startup_delay_s and not chaos.not_ready
+        return uptime() >= settings.startup_delay_s and not chaos.not_ready and not chaos.unhealthy
 
     ready_gauge.set_function(lambda: 1 if is_ready() else 0)
 
@@ -156,6 +156,10 @@ def create_app(
     def readyz() -> JSONResponse:
         if uptime() < settings.startup_delay_s:
             return JSONResponse({"ready": False, "reason": "warming-up"}, status_code=503)
+        # An unhealthy process must not receive traffic either. Readiness (every 3 s) drains it
+        # long before liveness (3 x 5 s) restarts it, so users never hit the container being killed.
+        if chaos.unhealthy:
+            return JSONResponse({"ready": False, "reason": "unhealthy"}, status_code=503)
         if chaos.not_ready:
             return JSONResponse({"ready": False, "reason": "chaos-not-ready"}, status_code=503)
         return JSONResponse({"ready": True})

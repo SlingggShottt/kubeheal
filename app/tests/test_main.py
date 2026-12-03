@@ -138,10 +138,13 @@ def test_chaos_crash_returns_202_then_exits_with_1():
     assert exits == [1]
 
 
-def test_chaos_unhealthy_fails_liveness_only(chaos_client):
+def test_chaos_unhealthy_fails_liveness_and_drains_traffic(chaos_client):
     assert chaos_client.post("/chaos/unhealthy").status_code == 202
     assert chaos_client.get("/healthz").status_code == 500
-    assert chaos_client.get("/readyz").status_code == 200
+    # Also not ready, so the Service stops routing here before the kubelet kills the container.
+    r = chaos_client.get("/readyz")
+    assert r.status_code == 503
+    assert r.json()["reason"] == "unhealthy"
 
 
 def test_chaos_not_ready_fails_readiness_only(chaos_client):

@@ -68,7 +68,7 @@ docs/                   PLAN, SPEC, ARCHITECTURE, DEMO_SCRIPT, TROUBLESHOOTING, 
 |----------|---------|
 | `GET /` | JSON `{pod, version, uptime_s}`. The pod name shows which replica answered. |
 | `GET /healthz` | **Liveness.** 200 unless the "unhealthy" flag is set, then 500. |
-| `GET /readyz` | **Readiness.** 503 until `STARTUP_DELAY_S` has passed or while the "not-ready" flag is set. |
+| `GET /readyz` | **Readiness.** 503 until `STARTUP_DELAY_S` has passed, or while the "not-ready" or "unhealthy" flag is set (an unhealthy pod is drained before liveness restarts it). |
 | `GET /metrics` | Prometheus metrics (`prometheus-fastapi-instrumentator` or `prometheus_client`). |
 | `POST /chaos/crash` | Process exits (`os._exit(1)`), the container dies, and the kubelet restarts it. |
 | `POST /chaos/unhealthy` | Liveness starts failing, and the kubelet restarts the container after `failureThreshold`. |

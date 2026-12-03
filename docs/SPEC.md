@@ -31,7 +31,7 @@ metrics endpoints, plus fault-injection ("chaos") endpoints that trigger each fa
 |----------|---------|---------|
 | `GET /` | `200 {"pod": "...", "version": "...", "uptime_s": 12.3}` | n/a |
 | `GET /healthz` | `200 {"status":"ok"}` | `500` when the unhealthy flag is set |
-| `GET /readyz` | `200 {"ready":true}` | `503` during warm-up or when the not-ready flag is set |
+| `GET /readyz` | `200 {"ready":true}` | `503` during warm-up, or when the not-ready or unhealthy flag is set |
 | `GET /metrics` | Prometheus text format | n/a |
 | `POST /chaos/*` | `202 Accepted` | `404` when chaos is disabled |
 
