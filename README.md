@@ -22,6 +22,7 @@ _To be filled in as each phase lands (prerequisites → `ansible-playbook ansibl
 - [Requirement specification](docs/SPEC.md)
 - [Architecture & CI/CD design](docs/ARCHITECTURE.md)
 - [Demo script](docs/DEMO_SCRIPT.md)
+- [Measured results](docs/RESULTS.md)
 - [Troubleshooting log](docs/TROUBLESHOOTING.md)
 
 ## Team

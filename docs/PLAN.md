@@ -98,9 +98,9 @@ for D1, D3 and D4 is 0 failed requests with 3 replicas. That number is the "proo
 ### P1 App + Docker (M1)
 - [x] `app/main.py` with every endpoint in the CLAUDE.md contract
 - [x] `app/tests/test_main.py` (FastAPI `TestClient`): probes, startup delay, chaos gating, metrics
-- [ ] Multi-stage `Dockerfile` (python:3.12-slim, non-root, exec-form `CMD`, `HEALTHCHECK`)
-- [ ] `docker-compose.yml` for local runs
-- [ ] Image size and startup time recorded (SPEC NFR-1, NFR-2)
+- [x] Multi-stage `Dockerfile` (python:3.12-slim, non-root, exec-form `CMD`, `HEALTHCHECK`)
+- [x] `docker-compose.yml` for local runs
+- [x] Image size and startup time recorded (SPEC NFR-1, NFR-2)
 
 ### P2 Kubernetes (M2)
 - [ ] `k8s/namespace.yaml`, `deployment.yaml` (3 replicas, probes, limits, Downward API `POD_NAME`)

@@ -1,0 +1,27 @@
+# Local development run only. The real deployment is k8s/ (via Ansible or Jenkins).
+#   APP_VERSION=$(git rev-parse --short HEAD) docker compose up --build
+#   curl localhost:8080/   |   open http://localhost:8080/docs
+services:
+  kubeheal:
+    build:
+      context: .
+      args:
+        APP_VERSION: ${APP_VERSION:-dev}
+    image: kubeheal:dev
+    ports:
+      - "8080:8080"
+    environment:
+      APP_VERSION: ${APP_VERSION:-dev}
+      POD_NAME: compose-kubeheal
+      STARTUP_DELAY_S: "5"
+      CHAOS_ENABLED: "true"
+    # Mirror the Kubernetes securityContext: read-only rootfs, writable /tmp only.
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    # Like restartPolicy: Always, so POST /chaos/crash shows the container coming back.
+    restart: always
