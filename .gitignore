@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Secrets / local env
+.env
+*.env
+!example.env
+kubeconfig*
+*.pem
+*.key
+
+# Ansible
+*.retry
+ansible/.vault_pass*
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+
+# Build / misc
+dist/
+build/
+*.log
+jenkins_home/
+
+# Large demo recordings (link them in the README instead)
+*.mp4
+*.mkv
