@@ -120,7 +120,7 @@ for D1, D3 and D4 is 0 failed requests with 3 replicas. That number is the "proo
 - [ ] Grafana dashboard: ready pods, restarts, pod age, request rate, 5xx rate
 
 ### P4 CI/CD (M3)
-- [ ] `.github/workflows/ci.yml`: ruff, hadolint, pytest on push and PR
+- [x] `.github/workflows/ci.yml`: ruff, hadolint, pytest on push and PR
 - [ ] `jenkins/Dockerfile` (jenkins/jenkins:lts + docker-cli + kubectl)
 - [ ] Jenkins credential `dockerhub-creds`
 - [ ] `Jenkinsfile`: Checkout → Lint → Test → Build → Push → Deploy (`kubectl set image` + `rollout status`) →

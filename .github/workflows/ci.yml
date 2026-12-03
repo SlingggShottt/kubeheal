@@ -1,0 +1,91 @@
+# Fast feedback on every push and PR: lint + unit tests + an image build check.
+# No registry or cluster access here: Jenkins does build -> push -> deploy (see Jenkinsfile).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint (ruff + hadolint)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: app/requirements-dev.txt
+      - name: Install ruff
+        run: pip install "$(grep '^ruff==' app/requirements-dev.txt)"
+      - name: ruff check
+        working-directory: app
+        run: ruff check --output-format=github .
+      - name: ruff format --check
+        working-directory: app
+        run: ruff format --check .
+      - name: hadolint
+        uses: hadolint/hadolint-action@v3.5.0
+        with:
+          dockerfile: Dockerfile
+
+  test:
+    name: Unit tests (pytest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: app/requirements-dev.txt
+      - name: Install dependencies
+        run: pip install -r app/requirements-dev.txt
+      - name: pytest
+        working-directory: app
+        run: pytest -q --junitxml=pytest-report.xml
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pytest-report
+          path: app/pytest-report.xml
+
+  docker-build:
+    name: Docker build check (no push)
+    runs-on: ubuntu-latest
+    needs: [lint, test]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - name: Build image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: false
+          load: true
+          tags: kubeheal:ci
+          build-args: APP_VERSION=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Smoke test the container
+        run: |
+          docker run -d --name kh -p 8080:8080 --read-only --tmpfs /tmp kubeheal:ci
+          for i in $(seq 1 30); do curl -sf localhost:8080/readyz && break; sleep 1; done
+          curl -sf localhost:8080/healthz
+          curl -sf localhost:8080/ | tee /dev/stderr | grep -q '"version"'
+          # Chaos must be off by default (NFR-7).
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST localhost:8080/chaos/crash)" = "404"
+      - name: Container logs
+        if: always()
+        run: docker logs kh || true

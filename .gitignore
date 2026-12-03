@@ -34,3 +34,6 @@ jenkins_home/
 # Large demo recordings (link them in the README instead)
 *.mp4
 *.mkv
+
+# CI artifacts
+pytest-report.xml
