@@ -16,8 +16,7 @@ ENV PATH=/opt/venv/bin:$PATH
 
 COPY app/requirements.txt /tmp/requirements.txt
 RUN pip install --no-cache-dir -r /tmp/requirements.txt \
- && pip uninstall -y pip \
- && find /opt/venv -type d -name __pycache__ -prune -exec rm -rf {} +
+ && pip uninstall -y pip
 
 # ---- runtime: only the venv and the app code -------------------------------
 FROM python:${PYTHON_VERSION}-slim AS runtime
@@ -42,6 +41,9 @@ COPY --from=builder /opt/venv /opt/venv
 WORKDIR /app
 # Code is owned by root and only readable by the app user, so the app cannot modify itself.
 COPY app/main.py app/healthcheck.py ./
+# The rootfs is read-only at runtime, so Python can never write .pyc files there. Keep pip's
+# precompiled bytecode in the venv (see TROUBLESHOOTING #2) and precompile our own code too.
+RUN python -m compileall -q /app
 
 USER 10001:10001
 EXPOSE 8080
