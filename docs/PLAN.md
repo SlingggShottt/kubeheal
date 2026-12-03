@@ -88,7 +88,7 @@ for D1, D3 and D4 is 0 failed requests with 3 replicas. That number is the "proo
 ## 7. Task checklist
 
 ### P0 Setup (all)
-- [ ] Create the `kubeheal` folder, `git init`, first commit with the scaffold
+- [x] Create the `kubeheal` folder, `git init`, first commit with the scaffold
 - [ ] Create a public GitHub repo `kubeheal` on the owner's account, add teammates as collaborators, push
 - [ ] Create a Docker Hub repo `sl1ngsh0t/kubeheal` and an access token for CI
 - [ ] `pipx install ansible-core` + `pipx inject ansible-core kubernetes docker`
@@ -96,8 +96,8 @@ for D1, D3 and D4 is 0 failed requests with 3 replicas. That number is the "proo
 - [ ] `minikube start --driver=docker --memory=4096 --cpus=4` works
 
 ### P1 App + Docker (M1)
-- [ ] `app/main.py` with every endpoint in the CLAUDE.md contract
-- [ ] `app/tests/test_main.py` (FastAPI `TestClient`): probes, startup delay, chaos gating, metrics
+- [x] `app/main.py` with every endpoint in the CLAUDE.md contract
+- [x] `app/tests/test_main.py` (FastAPI `TestClient`): probes, startup delay, chaos gating, metrics
 - [ ] Multi-stage `Dockerfile` (python:3.12-slim, non-root, exec-form `CMD`, `HEALTHCHECK`)
 - [ ] `docker-compose.yml` for local runs
 - [ ] Image size and startup time recorded (SPEC NFR-1, NFR-2)
