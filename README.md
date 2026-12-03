@@ -14,26 +14,28 @@ provisioned (with Prometheus, Grafana and Jenkins) by Ansible, and shipped throu
 
 ## Quick start
 
-_The one-command Ansible setup lands in Phase 3. Until then:_
+Prerequisites: Docker, minikube, kubectl, Helm, Ansible (`uv tool install ansible-core --with kubernetes --with docker`
+or `pipx install ansible-core && pipx inject ansible-core kubernetes docker`).
 
 ```bash
-# 1. Run the app locally
-docker compose up --build              # http://localhost:8080/  and  /docs
+ansible-galaxy collection install -r ansible/requirements.yml
+ansible-playbook ansible/site.yml                    # minikube, Prometheus + Grafana, the app
+ansible-playbook ansible/site.yml --tags app         # just (re)deploy the app
+ansible-playbook ansible/site.yml --tags chaos       # automated self-healing test (kills a pod, asserts recovery)
+```
 
-# 2. Deploy to minikube. The manifests expect the image tag in k8s/kustomization.yaml.
-#    Once that tag is on Docker Hub, skip the build + load lines.
-minikube start --driver=docker --memory=4096 --cpus=4
-SHA=$(grep newTag k8s/kustomization.yaml | cut -d'"' -f2)
-docker build --build-arg APP_VERSION=$SHA -t docker.io/sl1ngsh0t/kubeheal:$SHA .
-minikube image load docker.io/sl1ngsh0t/kubeheal:$SHA
-kubectl apply -k k8s/
-kubectl -n kubeheal rollout status deploy/kubeheal
-curl http://$(minikube ip):30080/
+By default the app role builds the image from this checkout and loads it into minikube (`app_image_source=local`).
+Use `-e app_image_source=registry` once Jenkins is pushing images to Docker Hub.
 
-# 3. Watch it heal
+Watch it heal by hand:
+
+```bash
 kubectl -n kubeheal get pods -w                      # in one terminal
 kubectl -n kubeheal delete pod <any kubeheal pod>    # in another
+curl http://$(minikube ip):30080/                    # which pod answered
 ```
+
+For local development without Kubernetes: `docker compose up --build`, then open http://localhost:8080/docs.
 
 ## Documentation
 

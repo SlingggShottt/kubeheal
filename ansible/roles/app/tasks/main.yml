@@ -1,0 +1,80 @@
+# Deploy the app from k8s/ with the right image tag, wait for the rollout, smoke-test it.
+- name: Current git commit
+  ansible.builtin.command: git rev-parse --short HEAD
+  args:
+    chdir: "{{ repo_root }}"
+  register: git_sha
+  changed_when: false
+
+- name: Live Deployment, if any
+  kubernetes.core.k8s_info:
+    kind: Deployment
+    namespace: "{{ app_namespace }}"
+    name: kubeheal
+  register: live_deploy
+
+- name: Choose the image tag
+  ansible.builtin.set_fact:
+    app_tag: >-
+      {%- if app_image_tag -%}{{ app_image_tag }}
+      {%- elif app_image_source == 'local' -%}{{ git_sha.stdout }}
+      {%- elif live_deploy.resources -%}{{ live_deploy.resources[0].spec.template.spec.containers[0].image.split(':')[-1] }}
+      {%- else -%}{{ (lookup('ansible.builtin.file', repo_root ~ '/k8s/kustomization.yaml') | from_yaml).images[0].newTag }}
+      {%- endif -%}
+
+- name: Build and load the image locally
+  when: app_image_source == 'local'
+  block:
+    - name: Build {{ app_image_repo }}:{{ app_tag }}
+      community.docker.docker_image_build:
+        name: "{{ app_image_repo }}"
+        tag: "{{ app_tag }}"
+        path: "{{ repo_root }}"
+        args:
+          APP_VERSION: "{{ app_tag }}"
+        rebuild: never   # a tag is a commit, so an existing tag is already the right image
+
+    - name: Images already in minikube
+      ansible.builtin.command: minikube -p {{ minikube_profile }} image ls
+      register: minikube_images
+      changed_when: false
+
+    - name: Load the image into minikube
+      ansible.builtin.command: minikube -p {{ minikube_profile }} image load {{ app_image_repo }}:{{ app_tag }}
+      when: (app_image_repo ~ ':' ~ app_tag) not in minikube_images.stdout
+      changed_when: true
+
+# Render k8s/ (kustomize) exactly as committed and swap only the image tag, so the manifests
+# in git stay the single source of truth. Plain string replace, no regex escaping pitfalls.
+- name: Apply namespace, Deployment and Service
+  vars:
+    committed_tag: "{{ (lookup('ansible.builtin.file', repo_root ~ '/k8s/kustomization.yaml') | from_yaml).images[0].newTag }}"
+  kubernetes.core.k8s:
+    state: present
+    apply: true
+    definition: >-
+      {{ lookup('kubernetes.core.kustomize', dir=repo_root ~ '/k8s')
+         | replace(app_image_repo ~ ':' ~ committed_tag, app_image_repo ~ ':' ~ app_tag) }}
+
+- name: Wait for the rollout
+  ansible.builtin.command: >-
+    kubectl -n {{ app_namespace }} rollout status deploy/kubeheal --timeout={{ app_rollout_timeout_s }}s
+  changed_when: false
+
+- name: Get the minikube IP
+  ansible.builtin.command: minikube -p {{ minikube_profile }} ip
+  register: minikube_ip
+  changed_when: false
+
+- name: Smoke test through the Service
+  ansible.builtin.uri:
+    url: "http://{{ minikube_ip.stdout }}:{{ app_nodeport }}/"
+    return_content: true
+  register: smoke
+  until: smoke.status == 200 and smoke.json.version == app_tag
+  retries: 20
+  delay: 2
+
+- name: App is up
+  ansible.builtin.debug:
+    msg: "{{ smoke.json.message }} | pod={{ smoke.json.pod }} version={{ smoke.json.version }} | http://{{ minikube_ip.stdout }}:{{ app_nodeport }}/"

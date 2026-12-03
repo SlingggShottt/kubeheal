@@ -1,0 +1,35 @@
+# Override any of these with -e, e.g.  ansible-playbook ansible/site.yml -e app_image_source=registry
+repo_root: "{{ (playbook_dir ~ '/..') | realpath }}"
+
+# --- cluster ------------------------------------------------------------------
+minikube_profile: minikube
+minikube_driver: docker
+minikube_memory_mb: 4096   # only applied when the profile is first created
+minikube_cpus: 4
+minikube_addons: [metrics-server]   # for `kubectl top pods` (NFR-6)
+
+app_namespace: kubeheal
+monitoring_namespace: monitoring
+
+# --- monitoring ---------------------------------------------------------------
+kps_release: kps
+kps_chart_version: "94.4.1"
+grafana_nodeport: 30300
+prometheus_nodeport: 30900
+
+# --- app ----------------------------------------------------------------------
+app_image_repo: docker.io/sl1ngsh0t/kubeheal
+# local    = docker build from this checkout + `minikube image load` (no registry needed)
+# registry = use an image Jenkins already pushed to Docker Hub
+app_image_source: local
+# Empty = automatic: local -> current git short SHA; registry -> keep the tag that is live in
+# the cluster (so Ansible never rolls back a Jenkins deploy), else the tag in k8s/kustomization.yaml.
+app_image_tag: ""
+app_nodeport: 30080
+app_rollout_timeout_s: 180
+
+# --- chaos_test ---------------------------------------------------------------
+chaos_replicas: 3
+chaos_max_recovery_s: 30          # assert: replacement pod Ready within this many seconds
+chaos_max_failed_requests: 0      # assert: requests that failed while the pod was replaced
+chaos_load_interval_s: 0.05

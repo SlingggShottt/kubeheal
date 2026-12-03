@@ -3,7 +3,7 @@
 ## Pre-flight (do this before the evaluator arrives)
 
 - [ ] `minikube status` shows Running, and `kubectl -n kubeheal get pods` shows 3/3 Ready
-- [ ] Grafana port-forward open (`kubectl -n monitoring port-forward svc/kps-grafana 3000:80`), dashboard on a 5 s refresh
+- [ ] Grafana open at `http://$(minikube ip):30300` (NodePort, no port-forward to drop), "KubeHeal: self-healing" dashboard on a 5 s refresh
 - [ ] Jenkins on :8090 with the last build green
 - [ ] Terminal split into 3 panes:
   - **A**: `kubectl -n kubeheal get pods -o wide -w`

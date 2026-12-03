@@ -32,6 +32,16 @@ Image `8db2d06`, 3 replicas, load loop of ~20 req/s against the NodePort. Laptop
 
 Before the fixes in TROUBLESHOOTING #2 and #3, D1 took 16 s to Ready and D3 lost 7 / 435 requests.
 
+## Automated chaos test (`ansible-playbook ansible/site.yml --tags chaos`, 3 Dec)
+
+Image `76124cc`. The role deletes a random pod while a curl loop runs, then asserts recovery ≤ 30 s and 0 failed requests.
+
+| Run | Recovery (delete → replacement Ready) | Pod timestamps (created → Ready) | Requests | Failed | Result |
+|-----|---------------------------------------|----------------------------------|----------|--------|--------|
+| 1 | 12.2 s | 11 s | 236 | 0 | PASS |
+| 2 | 12.1 s | | 235 | 0 | PASS |
+| 3 | 12.0 s | | 236 | 0 | PASS |
+
 ## Self-healing demos (D1–D5, PLAN §4)
 
 _To be filled in P5: 3 runs per scenario, report the median._

@@ -61,6 +61,21 @@ jobs:
           name: pytest-report
           path: app/pytest-report.xml
 
+  ansible:
+    name: Ansible syntax check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install ansible-core and collections
+        run: |
+          pip install ansible-core
+          ansible-galaxy collection install -r ansible/requirements.yml
+      - name: ansible-playbook --syntax-check
+        run: ansible-playbook ansible/site.yml --syntax-check
+
   docker-build:
     name: Docker build check (no push)
     runs-on: ubuntu-latest

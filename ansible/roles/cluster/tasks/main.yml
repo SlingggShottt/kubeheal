@@ -1,0 +1,55 @@
+# minikube up, addons on, namespaces present. Idempotent: re-running changes nothing.
+# Ask the API server, not `minikube status`: the latter exits non-zero for warnings such as
+# low disk ("InsufficientStorage") even while the cluster is serving (TROUBLESHOOTING #4).
+- name: Check whether the cluster API is up
+  ansible.builtin.command: kubectl --context {{ minikube_profile }} get --raw=/readyz
+  register: minikube_status
+  changed_when: false
+  failed_when: false
+
+- name: Start minikube
+  ansible.builtin.command: >-
+    minikube start -p {{ minikube_profile }}
+    --driver={{ minikube_driver }}
+    --memory={{ minikube_memory_mb }}
+    --cpus={{ minikube_cpus }}
+  when: minikube_status.rc != 0
+  changed_when: true
+
+- name: Wait for the node to be Ready
+  kubernetes.core.k8s_info:
+    kind: Node
+  register: nodes
+  until: >-
+    nodes.resources | length > 0 and
+    (nodes.resources[0].status.conditions | selectattr('type', 'equalto', 'Ready')
+      | map(attribute='status') | first) == 'True'
+  retries: 30
+  delay: 5
+
+- name: List minikube addons
+  ansible.builtin.command: minikube -p {{ minikube_profile }} addons list -o json
+  register: addons
+  changed_when: false
+
+- name: Enable addons
+  ansible.builtin.command: minikube -p {{ minikube_profile }} addons enable {{ item }}
+  loop: "{{ minikube_addons }}"
+  when: (addons.stdout | from_json)[item].Status != 'enabled'
+  changed_when: true
+
+- name: App namespace (restricted Pod Security Standard)
+  kubernetes.core.k8s:
+    state: present
+    src: "{{ repo_root }}/k8s/namespace.yaml"
+
+- name: Monitoring namespace
+  kubernetes.core.k8s:
+    state: present
+    definition:
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: "{{ monitoring_namespace }}"
+        labels:
+          app.kubernetes.io/part-of: kubeheal

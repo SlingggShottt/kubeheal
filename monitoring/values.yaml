@@ -1,0 +1,72 @@
+# kube-prometheus-stack, trimmed for a single-node minikube on a 14 GB laptop.
+# Installed by the Ansible `monitoring` role as release "kps" in namespace "monitoring":
+#   Grafana     http://<minikube ip>:30300   (admin password printed by the playbook)
+#   Prometheus  http://<minikube ip>:30900
+
+# Off: saves RAM and is not needed for the demo.
+alertmanager:
+  enabled: false
+nodeExporter:
+  enabled: false
+defaultRules:
+  create: false   # the recording/alert rules are large and nothing would receive alerts
+
+# minikube does not expose these control-plane metrics endpoints, so their targets would only show "down".
+kubeEtcd:
+  enabled: false
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeProxy:
+  enabled: false
+
+prometheusOperator:
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { memory: 160Mi }
+
+kube-state-metrics:   # source of pod Ready / restarts / replicas metrics for the dashboard
+  resources:
+    requests: { cpu: 20m, memory: 48Mi }
+    limits: { memory: 128Mi }
+
+prometheus:
+  service:
+    type: NodePort
+    nodePort: 30900
+  prometheusSpec:
+    retention: 12h
+    scrapeInterval: 15s
+    evaluationInterval: 15s
+    # Pick up our ServiceMonitor without needing the Helm release label on it.
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    resources:
+      requests: { cpu: 100m, memory: 256Mi }
+      limits: { memory: 768Mi }
+
+grafana:
+  defaultDashboardsEnabled: false   # only the KubeHeal dashboard (provisioned from a ConfigMap)
+  persistence:
+    enabled: false
+  service:
+    type: NodePort
+    nodePort: 30300
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { memory: 256Mi }
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+      labelValue: "1"
+      searchNamespace: ALL
+    resources:
+      requests: { cpu: 10m, memory: 48Mi }
+      limits: { memory: 96Mi }
+  grafana.ini:
+    dashboards:
+      min_refresh_interval: 5s
+      default_home_dashboard_path: /tmp/dashboards/kubeheal.json

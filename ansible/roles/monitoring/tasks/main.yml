@@ -1,0 +1,59 @@
+# Prometheus + Grafana + kube-state-metrics via kube-prometheus-stack, plus the KubeHeal
+# dashboard and the ServiceMonitor that makes Prometheus scrape the app.
+- name: Add the prometheus-community Helm repo
+  kubernetes.core.helm_repository:
+    name: prometheus-community
+    repo_url: https://prometheus-community.github.io/helm-charts
+
+- name: Install kube-prometheus-stack (trimmed values)
+  kubernetes.core.helm:
+    name: "{{ kps_release }}"
+    chart_ref: prometheus-community/kube-prometheus-stack
+    chart_version: "{{ kps_chart_version }}"
+    release_namespace: "{{ monitoring_namespace }}"
+    update_repo_cache: true
+    values_files:
+      - "{{ repo_root }}/monitoring/values.yaml"
+    wait: true
+    wait_timeout: 10m
+
+- name: KubeHeal Grafana dashboard (picked up by the Grafana sidecar)
+  kubernetes.core.k8s:
+    state: present
+    definition:
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: kubeheal-dashboard
+        namespace: "{{ monitoring_namespace }}"
+        labels:
+          grafana_dashboard: "1"
+          app.kubernetes.io/name: kubeheal
+          app.kubernetes.io/part-of: kubeheal
+      data:
+        kubeheal.json: "{{ lookup('ansible.builtin.file', repo_root ~ '/monitoring/dashboards/kubeheal.json') }}"
+
+- name: ServiceMonitor for the app's /metrics
+  kubernetes.core.k8s:
+    state: present
+    src: "{{ repo_root }}/k8s/servicemonitor.yaml"
+
+- name: Read the generated Grafana admin password
+  kubernetes.core.k8s_info:
+    kind: Secret
+    namespace: "{{ monitoring_namespace }}"
+    name: "{{ kps_release }}-grafana"
+  register: grafana_secret
+  no_log: true
+
+- name: Get the minikube IP
+  ansible.builtin.command: minikube -p {{ minikube_profile }} ip
+  register: minikube_ip
+  changed_when: false
+
+- name: Where to find monitoring
+  ansible.builtin.debug:
+    msg:
+      - "Grafana:    http://{{ minikube_ip.stdout }}:{{ grafana_nodeport }}  (user: admin)"
+      - "Password:   {{ grafana_secret.resources[0].data['admin-password'] | b64decode }}"
+      - "Prometheus: http://{{ minikube_ip.stdout }}:{{ prometheus_nodeport }}"

@@ -1,0 +1,161 @@
+# Automated D1: delete a random app pod under load, then ASSERT that Kubernetes replaced it
+# within chaos_max_recovery_s and that no more than chaos_max_failed_requests requests failed.
+#   ansible-playbook ansible/site.yml --tags chaos
+- name: Get the minikube IP
+  ansible.builtin.command: minikube -p {{ minikube_profile }} ip
+  register: minikube_ip
+  changed_when: false
+
+- name: Precondition - all replicas Ready
+  kubernetes.core.k8s_info:
+    kind: Deployment
+    namespace: "{{ app_namespace }}"
+    name: kubeheal
+  register: deploy_before
+  until: (deploy_before.resources[0].status.readyReplicas | default(0)) == chaos_replicas
+  retries: 30
+  delay: 2
+
+- name: Current app pods
+  kubernetes.core.k8s_info:
+    kind: Pod
+    namespace: "{{ app_namespace }}"
+    label_selectors: [app.kubernetes.io/instance=kubeheal]
+  register: pods_before
+
+- name: Pick a victim
+  ansible.builtin.set_fact:
+    pods_before_names: "{{ pods_before.resources | map(attribute='metadata.name') | list }}"
+    victim: "{{ pods_before.resources | map(attribute='metadata.name') | list | random }}"
+
+- name: Scratch directory for load results
+  ansible.builtin.tempfile:
+    state: directory
+    suffix: kubeheal-chaos
+  register: chaos_dir
+  changed_when: false
+
+- name: Start background load (curl loop against the Service)
+  ansible.builtin.shell: |
+    while [ ! -f "{{ chaos_dir.path }}/stop" ] && [ "$SECONDS" -lt 300 ]; do
+      curl -s -o /dev/null -w '%{http_code}\n' --max-time 2 "http://{{ minikube_ip.stdout }}:{{ app_nodeport }}/" \
+        >> "{{ chaos_dir.path }}/codes.txt"
+      sleep {{ chaos_load_interval_s }}
+    done
+  args:
+    executable: /bin/bash
+  async: 330
+  poll: 0
+  register: load_job
+  changed_when: false
+
+- name: Let the load run for a moment first
+  ansible.builtin.pause:
+    seconds: 2
+
+- name: Start the clock
+  ansible.builtin.set_fact:
+    t0: "{{ now().timestamp() }}"   # epoch seconds
+
+- name: "Kill pod {{ victim }}"
+  kubernetes.core.k8s:
+    state: absent
+    kind: Pod
+    namespace: "{{ app_namespace }}"
+    name: "{{ victim }}"
+    wait: false
+
+- name: Wait for the ReplicaSet to create a replacement
+  kubernetes.core.k8s_info:
+    kind: Pod
+    namespace: "{{ app_namespace }}"
+    label_selectors: [app.kubernetes.io/instance=kubeheal]
+  register: pods_after
+  until: (pods_after.resources | map(attribute='metadata.name') | difference(pods_before_names) | length) > 0
+  retries: 30
+  delay: 1
+
+- name: Note the replacement
+  ansible.builtin.set_fact:
+    replacement: "{{ (pods_after.resources | map(attribute='metadata.name') | difference(pods_before_names))[0] }}"
+
+- name: Wait for the replacement to become Ready
+  kubernetes.core.k8s_info:
+    kind: Pod
+    namespace: "{{ app_namespace }}"
+    name: "{{ replacement }}"
+  register: new_pod
+  until: >-
+    new_pod.resources | length > 0 and
+    (new_pod.resources[0].status.conditions | default([]) | selectattr('type', 'equalto', 'Ready')
+      | map(attribute='status') | first | default('False')) == 'True'
+  retries: "{{ chaos_max_recovery_s + 30 }}"
+  delay: 1
+
+- name: Stop the clock
+  ansible.builtin.set_fact:
+    recovery_wall_s: "{{ (now().timestamp() - (t0 | float)) | round(1) }}"
+    # Same measurement from the pod's own timestamps (1 s resolution, no polling delay).
+    recovery_pod_s: >-
+      {{ ((new_pod.resources[0].status.conditions | selectattr('type', 'equalto', 'Ready') | first).lastTransitionTime
+          | to_datetime('%Y-%m-%dT%H:%M:%SZ')
+        - (new_pod.resources[0].metadata.creationTimestamp | to_datetime('%Y-%m-%dT%H:%M:%SZ'))).total_seconds() | int }}
+
+- name: Wait until the Deployment is back to full strength
+  kubernetes.core.k8s_info:
+    kind: Deployment
+    namespace: "{{ app_namespace }}"
+    name: kubeheal
+  register: deploy_after
+  until: (deploy_after.resources[0].status.readyReplicas | default(0)) == chaos_replicas
+  retries: 30
+  delay: 1
+
+- name: Keep the load running a little longer, then stop it
+  ansible.builtin.file:
+    path: "{{ chaos_dir.path }}/stop"
+    state: touch
+    mode: "0644"
+  changed_when: false
+
+- name: Wait for the load loop to exit
+  ansible.builtin.async_status:
+    jid: "{{ load_job.ansible_job_id }}"
+  register: load_result
+  until: load_result.finished
+  retries: 15
+  delay: 1
+
+- name: Read load results
+  ansible.builtin.slurp:
+    src: "{{ chaos_dir.path }}/codes.txt"
+  register: codes_raw
+
+- name: Count requests
+  ansible.builtin.set_fact:
+    codes: "{{ (codes_raw.content | b64decode).split() }}"
+
+- name: Remove scratch directory
+  ansible.builtin.file:
+    path: "{{ chaos_dir.path }}"
+    state: absent
+  changed_when: false
+
+- name: Self-healing result
+  ansible.builtin.debug:
+    msg:
+      - "Killed:      {{ victim }}"
+      - "Replacement: {{ replacement }}"
+      - "Recovery:    {{ recovery_wall_s }} s from delete to replacement Ready (pod timestamps: created -> Ready {{ recovery_pod_s }} s)"
+      - "Requests:    {{ codes | length }} sent, {{ codes | reject('equalto', '200') | list | length }} failed"
+
+- name: Assert the cluster healed itself
+  ansible.builtin.assert:
+    that:
+      - (recovery_wall_s | float) <= chaos_max_recovery_s
+      - (codes | reject('equalto', '200') | list | length) <= chaos_max_failed_requests
+      - (codes | length) > 0
+    fail_msg: >-
+      Self-healing check FAILED: recovery {{ recovery_wall_s }} s (max {{ chaos_max_recovery_s }}),
+      {{ codes | reject('equalto', '200') | list | length }} failed requests (max {{ chaos_max_failed_requests }})
+    success_msg: "PASS: replaced in {{ recovery_wall_s }} s with {{ codes | reject('equalto', '200') | list | length }} failed requests"
