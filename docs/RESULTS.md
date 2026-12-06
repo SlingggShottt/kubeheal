@@ -41,6 +41,16 @@ Image `76124cc`. The role deletes a random pod while a curl loop runs, then asse
 | 1 | 12.2 s | 11 s | 236 | 0 | PASS |
 | 2 | 12.1 s | | 235 | 0 | PASS |
 | 3 | 12.0 s | | 236 | 0 | PASS |
+| 4 (6 Dec, second laptop, image `09af54e`, monitoring stack running) | 11.5 s | | 233 | 0 | PASS |
+
+## Monitoring footprint (6 Dec, `kubectl top pod -n monitoring --containers`, idle)
+
+| Component | Memory |
+|-----------|--------|
+| Grafana / dashboard sidecar / datasource sidecar | 381 Mi / 88 Mi / 78 Mi |
+| Prometheus (+ config reloader) | 317 Mi |
+| Prometheus operator | 23 Mi |
+| kube-state-metrics | 23 Mi |
 
 ## Self-healing demos (D1–D5, PLAN §4)
 

@@ -12,10 +12,11 @@
     chart_version: "{{ kps_chart_version }}"
     release_namespace: "{{ monitoring_namespace }}"
     update_repo_cache: true
-    values_files:
-      - "{{ repo_root }}/monitoring/values.yaml"
+    # Inline, not values_files: the module does not quote the --values path, so a checkout
+    # path containing a space breaks the helm command (TROUBLESHOOTING #6).
+    release_values: "{{ lookup('ansible.builtin.file', repo_root ~ '/monitoring/values.yaml') | from_yaml }}"
     wait: true
-    wait_timeout: 10m
+    timeout: 10m
 
 - name: KubeHeal Grafana dashboard (picked up by the Grafana sidecar)
   kubernetes.core.k8s:

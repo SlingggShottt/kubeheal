@@ -34,12 +34,12 @@ is nearly full (see TROUBLESHOOTING #4).
 |-------|--------|-------|
 | P1 App + Docker | Done | `app/`, `Dockerfile`, `docker-compose.yml`. 24 tests. Image ≈ 46 MB |
 | P2 Kubernetes | Done (screenshots still to take) | `k8s/`. D1–D4 measured by hand, see `docs/RESULTS.md` |
-| P3 Ansible + monitoring | Done except the **jenkins** role | `ansible/`, `monitoring/`. Chaos test: ~12 s recovery, 0 failed requests |
+| P3 Ansible + monitoring | Done except the **jenkins** role. Monitoring verified end to end on 6 Dec (targets UP, all dashboard panels have data) | `ansible/`, `monitoring/`. Chaos test: ~12 s recovery, 0 failed requests |
 | P4 CI/CD | GitHub Actions done. **Jenkins not started** | `.github/workflows/ci.yml` |
 | P5 Chaos scripts | Not started | `scripts/` only has `gen-dashboard.py` |
 | P6 Report, P7 rehearsal | Not started | |
 
-Problems already hit and fixed (they belong in the report): `docs/TROUBLESHOOTING.md` #1–#5.
+Problems already hit and fixed (they belong in the report): `docs/TROUBLESHOOTING.md` #1–#7.
 Measured numbers for the report: `docs/RESULTS.md`.
 
 ## 3. What is next, in order

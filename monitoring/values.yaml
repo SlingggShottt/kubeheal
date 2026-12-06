@@ -55,17 +55,20 @@ grafana:
     type: NodePort
     nodePort: 30300
   resources:
-    requests: { cpu: 50m, memory: 128Mi }
-    limits: { memory: 256Mi }
+    requests: { cpu: 50m, memory: 192Mi }
+    limits: { memory: 512Mi }   # Grafana 13 is OOMKilled at 256Mi (TROUBLESHOOTING #7)
   sidecar:
     dashboards:
       enabled: true
       label: grafana_dashboard
       labelValue: "1"
       searchNamespace: ALL
+    datasources:
+      alertmanager:
+        enabled: false   # Alertmanager is disabled above; don't provision a broken datasource
     resources:
-      requests: { cpu: 10m, memory: 48Mi }
-      limits: { memory: 96Mi }
+      requests: { cpu: 10m, memory: 64Mi }
+      limits: { memory: 192Mi }   # 96Mi was OOMKilled
   grafana.ini:
     dashboards:
       min_refresh_interval: 5s
