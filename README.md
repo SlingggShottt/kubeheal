@@ -39,6 +39,7 @@ For local development without Kubernetes: `docker compose up --build`, then open
 
 ## Documentation
 
+- [**Handoff: start here on a new laptop**](docs/HANDOFF.md)
 - [Plan & timeline](docs/PLAN.md)
 - [Requirement specification](docs/SPEC.md)
 - [Architecture & CI/CD design](docs/ARCHITECTURE.md)

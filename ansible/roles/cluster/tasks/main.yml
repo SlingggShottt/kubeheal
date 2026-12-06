@@ -2,7 +2,7 @@
 # Ask the API server, not `minikube status`: the latter exits non-zero for warnings such as
 # low disk ("InsufficientStorage") even while the cluster is serving (TROUBLESHOOTING #4).
 - name: Check whether the cluster API is up
-  ansible.builtin.command: kubectl --context {{ minikube_profile }} get --raw=/readyz
+  ansible.builtin.command: kubectl --context {{ minikube_profile }} --request-timeout=5s get --raw=/readyz
   register: minikube_status
   changed_when: false
   failed_when: false
