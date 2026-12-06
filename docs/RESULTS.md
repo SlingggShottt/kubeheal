@@ -58,15 +58,35 @@ Image `76124cc`. The role deletes a random pod while a curl loop runs, then asse
 |-------|---------|--------|-------|------|------|-------|------|----------------|
 | #1 (`bcf027c`) | Poll SCM, ~2 min after `git push` | SUCCESS | 155 s | first run, pulls python/hadolint images | | | | served `version` = `bcf027c` |
 | #2 (`bcf027c`) | Build Now | SUCCESS | 56 s | 4.1 s | 1.9 s (24 passed) | 41.8 s | 2.2 s | 0.6 s (image already live) |
+| #3 (`b5ef0ff`) | Poll SCM | SUCCESS | 93 s | 4.1 s | 1.9 s | 36.9 s | 2.2 s | 38.1 s (rolling update, 3 pods) |
+
+`git push` → new SHA serving traffic: **116 s** (build #3), with no manual step.
 
 ## Self-healing demos (D1–D5, PLAN §4)
 
-_To be filled in P5: 3 runs per scenario, report the median._
+6 Dec, image `b5ef0ff`, 3 replicas, monitoring stack and Jenkins running. Measured with
+`./scripts/chaos-kill-pod.sh <scenario> --csv`, which runs `load-test.sh` (~20 req/s against the NodePort, 2 s
+timeout) for the whole run. Recovery is timed from injecting the failure until the app is back at full strength
+(D4: until the pod is back in the Service after `/chaos/recover`). Polling resolution ≈ 0.3 s.
 
-| Demo | Run 1 | Run 2 | Run 3 | Median recovery | Failed requests |
-|------|-------|-------|-------|-----------------|-----------------|
-| D1 delete pod | | | | | |
-| D2 crash | | | | | |
-| D3 unhealthy | | | | | |
-| D4 not-ready | | | | | |
-| D5 delete all | | | | | |
+| Demo | Run 1 | Run 2 | Run 3 | **Median recovery** | Failed requests (runs 1/2/3) |
+|------|-------|-------|-------|---------------------|------------------------------|
+| D1 delete pod | 12.8 s | 12.5 s | 12.8 s | **12.8 s** (replacement created in 0.2–0.3 s) | **0** / 228, 0 / 229, 0 / 228 |
+| D2 crash | 13.3 s (restart 3.4 s) | 27.1 s (restart 15.2 s*) | 16.1 s (restart 3.7 s) | **16.1 s** to Ready, **3.7 s** to restart | 6 / 230, 4 / 418, 2 / 269 |
+| D3 unhealthy | 28.7 s (restart 16.5 s) | 29.7 s (restart 17.8 s) | 30.7 s (restart 18.4 s) | **29.7 s** to Ready, **17.8 s** to restart | **0** / 440, 0 / 449, 0 / 466 |
+| D4 not-ready | out 3.8 s, back 4.8 s | out 2.5 s, back 4.8 s | out 3.5 s, back 5.2 s | **3.5 s** out of the Service, **4.8 s** back; RESTARTS unchanged | **0** / 303, 0 / 284, 0 / 302 |
+| D5 delete all | 10.6 s | 10.6 s | 9.9 s | **10.6 s** (3 replacements created in 0.2 s) | 14 / 116, 15 / 117, 16 / 107 |
+
+\* That pod had already crashed once, so the kubelet applied **CrashLoopBackOff** (10 s, doubling each time up to
+5 min) before restarting it. Restarts of a pod that never crashed before take ~3.5 s.
+
+What the numbers show:
+
+- **Pod loss (D1) and a hung process (D3) cost users nothing** with 3 replicas: the Service only routes to Ready
+  pods, the `preStop` sleep covers deletion, and readiness drains an unhealthy pod ~15 s before liveness kills it.
+- **D2 loses a handful of requests**: the ones in flight when the process dies, plus those routed to the pod in the
+  ≤ 3 s before readiness notices. A client retry would hide them.
+- **D5 is a real outage** of ~10 s (every replica gone at once), which is exactly why we run more than one replica.
+  Fewer requests were sent because each one waits up to 2 s while nothing answers.
+- Targets (SPEC §5): NFR-3 new pod Ready < 15 s ✔ (12.8 s); NFR-4 restart after a hang < 25 s ✔ (17.8 s);
+  NFR-5 0 failed requests in a single-pod failure ✔ for D1, D3, D4, ✘ for D2 (2–6 requests).

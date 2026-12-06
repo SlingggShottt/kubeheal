@@ -129,10 +129,10 @@ for D1, D3 and D4 is 0 failed requests with 3 replicas. That number is the "proo
 - [ ] Screenshots: GitHub Actions green check, Jenkins Stage View, Docker Hub tags
 
 ### P5 Chaos + Metrics (all)
-- [ ] `scripts/load-test.sh`: curl loop that counts total and failed requests and which pod answered
-- [ ] `scripts/chaos-kill-pod.sh`: deletes a random pod, measures time until 3/3 Ready again
-- [ ] `scripts/demo.sh`: guided live demo (pauses between steps)
-- [ ] Results table: scenario × recovery time × failed requests (3 runs each, median)
+- [x] `scripts/load-test.sh`: curl loop that counts total and failed requests and which pod answered
+- [x] `scripts/chaos-kill-pod.sh`: deletes a random pod, measures time until 3/3 Ready again (also `crash`, `unhealthy`, `not-ready`, `all` for D2–D5)
+- [x] `scripts/demo.sh`: guided live demo (pauses between steps)
+- [x] Results table: scenario × recovery time × failed requests (3 runs each, median)
 
 ### P6 Report (M3, with input from all)
 - [ ] PDF report: introduction, problem spec, architecture, implementation (configs and commands), demo
