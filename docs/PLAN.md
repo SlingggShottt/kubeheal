@@ -113,7 +113,7 @@ for D1, D3 and D4 is 0 failed requests with 3 replicas. That number is the "proo
 - [x] `ansible/` skeleton: `ansible.cfg`, `inventory.ini`, `requirements.yml`, `group_vars/all.yml`
 - [x] Role `cluster`: start minikube, enable metrics-server, create namespaces
 - [x] Role `monitoring`: Helm install kube-prometheus-stack with `monitoring/values.yaml` (verified 6 Dec on a fresh minikube; fixes in TROUBLESHOOTING #6, #7)
-- [ ] Role `jenkins`: build `jenkins/Dockerfile`, run the container on :8090 with the needed mounts
+- [x] Role `jenkins`: build `jenkins/Dockerfile`, run the container on :8090 with the needed mounts
 - [x] Role `app`: apply the k8s manifests, wait for rollout
 - [x] Role `chaos_test` (tag `chaos`): delete a pod, **assert** that ready replicas return to 3 within N seconds
 - [x] `ServiceMonitor` for the app's `/metrics`
@@ -121,11 +121,11 @@ for D1, D3 and D4 is 0 failed requests with 3 replicas. That number is the "proo
 
 ### P4 CI/CD (M3)
 - [x] `.github/workflows/ci.yml`: ruff, hadolint, pytest on push and PR
-- [ ] `jenkins/Dockerfile` (jenkins/jenkins:lts + docker-cli + kubectl)
-- [ ] Jenkins credential `dockerhub-creds`
-- [ ] `Jenkinsfile`: Checkout → Lint → Test → Build → Push → Deploy (`kubectl set image` + `rollout status`) →
+- [x] `jenkins/Dockerfile` (jenkins/jenkins:lts + docker-cli + kubectl)
+- [ ] Jenkins credential `dockerhub-creds` (defined by JCasC from `.env`; **needs the owner's Docker Hub token**, until then the pipeline runs in local mode)
+- [x] `Jenkinsfile`: Checkout → Lint → Test → Build → Push → Deploy (`kubectl set image` + `rollout status`) →
       Smoke test
-- [ ] Pipeline job with Poll SCM `H/2 * * * *`
+- [x] Pipeline job with Poll SCM `H/2 * * * *` (created by JCasC; build #1 on 6 Dec was started by an SCM change)
 - [ ] Screenshots: GitHub Actions green check, Jenkins Stage View, Docker Hub tags
 
 ### P5 Chaos + Metrics (all)

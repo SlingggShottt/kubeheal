@@ -52,6 +52,13 @@ Image `76124cc`. The role deletes a random pod while a curl loop runs, then asse
 | Prometheus operator | 23 Mi |
 | kube-state-metrics | 23 Mi |
 
+## Jenkins pipeline (6 Dec, local mode: `minikube image load` instead of Docker Hub push)
+
+| Build | Trigger | Result | Total | Lint | Test | Build | Load | Deploy + smoke |
+|-------|---------|--------|-------|------|------|-------|------|----------------|
+| #1 (`bcf027c`) | Poll SCM, ~2 min after `git push` | SUCCESS | 155 s | first run, pulls python/hadolint images | | | | served `version` = `bcf027c` |
+| #2 (`bcf027c`) | Build Now | SUCCESS | 56 s | 4.1 s | 1.9 s (24 passed) | 41.8 s | 2.2 s | 0.6 s (image already live) |
+
 ## Self-healing demos (D1–D5, PLAN §4)
 
 _To be filled in P5: 3 runs per scenario, report the median._
