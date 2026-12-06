@@ -95,6 +95,11 @@ docs/                   PLAN, SPEC, ARCHITECTURE, DEMO_SCRIPT, TROUBLESHOOTING, 
 - **Port clash.** The app uses 8080 and Jenkins defaults to 8080 too, so **Jenkins runs on 8090**.
 - **RAM is tight.** The laptop has 14 GB and is usually ~11 GB used. Start minikube with `--memory=4096 --cpus=4`,
   use the trimmed monitoring values, and close other heavy apps before the live demo.
+- **Grafana memory.** Grafana 13 needs a 512 Mi limit and its sidecars 192 Mi. Lower values get OOMKilled
+  (TROUBLESHOOTING #7).
+- **Paths with spaces.** `kubernetes.core.helm` does not quote `values_files`, so Helm values are passed inline
+  (TROUBLESHOOTING #6). Keep it that way.
+- **Disk.** Keep ≥ 3 GB free on `/`. The Jenkins image is 1.2 GB, and minikube stops near 99% (#4, #8).
 - **Offline fallback.** If Docker Hub is unreachable on demo day, `minikube image load sl1ngsh0t/kubeheal:<sha>`
   works because the pull policy is `IfNotPresent`.
 
@@ -109,11 +114,14 @@ docker build -t kubeheal:dev . && docker run -p 8080:8080 -e CHAOS_ENABLED=true 
 ansible-galaxy collection install -r ansible/requirements.yml
 ansible-playbook ansible/site.yml                  # cluster, monitoring, jenkins, app
 ansible-playbook ansible/site.yml --tags chaos     # automated self-heal test
+# Jenkins: http://localhost:8090, user admin, password in .secrets/jenkins-admin-password (gitignored)
 
 # manual self-healing demo
 kubectl -n kubeheal get pods -w
 ./scripts/chaos-kill-pod.sh                         # deletes a random app pod, prints recovery time
 ./scripts/load-test.sh                              # continuous requests, counts non-200s
+./scripts/chaos-kill-pod.sh crash|unhealthy|not-ready|all   # D2-D5, add --csv FILE to record results
+./scripts/demo.sh                                   # guided live demo (--auto for an unattended rehearsal)
 ```
 
 ## Team ownership (split by area)

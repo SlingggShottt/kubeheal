@@ -15,15 +15,19 @@ cd app && ../.venv/bin/pytest -q && ../.venv/bin/ruff check . && cd ..
 # Tools: Docker, minikube, kubectl, Helm (v3 or v4), Ansible with the k8s/docker Python libs
 uv tool install ansible-core --with kubernetes --with docker --with-executables-from ansible-core
 #   (or: pipx install ansible-core && pipx inject ansible-core kubernetes docker)
+#   (or, with no uv/pipx and no sudo: python3.12 -m venv ~/.local/share/ansible-venv, pip install
+#    ansible-core kubernetes docker into it, and symlink its bin/ansible* into ~/.local/bin)
+# Helm: unpack the release tarball from https://get.helm.sh into ~/.local/bin (no sudo needed)
 ansible-galaxy collection install -r ansible/requirements.yml
 
 # Whole environment: minikube + Prometheus/Grafana + the app (image built locally, no registry needed)
 ansible-playbook ansible/site.yml
 ansible-playbook ansible/site.yml --tags chaos       # automated self-healing test, should print PASS
+./scripts/demo.sh --auto                             # whole live demo, unattended (~3 min)
 ```
 
 The playbook prints the Grafana URL and admin password at the end of the monitoring role.
-App: `http://$(minikube ip):30080/` · Grafana: `:30300` · Prometheus: `:30900`.
+App: `http://$(minikube ip):30080/` · Grafana: `:30300` · Prometheus: `:30900` · Jenkins: `http://localhost:8090`.
 
 Needs about 4 GB RAM free for minikube, and a few GB of free disk: minikube refuses to start when Docker's disk
 is nearly full (see TROUBLESHOOTING #4).
@@ -37,7 +41,8 @@ is nearly full (see TROUBLESHOOTING #4).
 | P3 Ansible + monitoring | Done. Monitoring verified end to end on 6 Dec (targets UP, all dashboard panels have data) | `ansible/`, `monitoring/`. Chaos test: ~12 s recovery, 0 failed requests |
 | P4 CI/CD | GitHub Actions done. Jenkins done in **local mode** (Poll SCM → lint → test → build → `minikube image load` → deploy → smoke). Docker Hub push waits for the owner's token | `.github/workflows/ci.yml`, `Jenkinsfile`, `jenkins/`, `ansible/roles/jenkins` |
 | P5 Chaos scripts | Done. D1–D5 measured, 3 runs each (`docs/RESULTS.md`) | `scripts/load-test.sh`, `chaos-kill-pod.sh`, `demo.sh` (`--auto` runs the whole demo unattended) |
-| P6 Report, P7 rehearsal | Not started | |
+| P6 Report | README rewritten for the report. **PDF report, reflective note, screenshots not started** | `README.md`, `docs/` |
+| P7 rehearsal | Not started | |
 
 Problems already hit and fixed (they belong in the report): `docs/TROUBLESHOOTING.md` #1–#7.
 Measured numbers for the report: `docs/RESULTS.md`.

@@ -138,7 +138,7 @@ for D1, D3 and D4 is 0 failed requests with 3 replicas. That number is the "proo
 - [ ] PDF report: introduction, problem spec, architecture, implementation (configs and commands), demo
       results, troubleshooting, conclusion, individual contributions
 - [ ] Reflective note (≤ 1 page)
-- [ ] README with reproducible steps and the Docker Hub link
+- [x] README with reproducible steps and the Docker Hub link
 
 ### P7 Rehearsal (all)
 - [ ] `minikube delete` → `ansible-playbook site.yml` → full demo works from scratch
