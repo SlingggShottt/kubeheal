@@ -37,3 +37,6 @@ jenkins_home/
 
 # CI artifacts
 pytest-report.xml
+
+# Generated local secrets (Jenkins admin password)
+.secrets/

@@ -1,6 +1,6 @@
 # One command for the whole environment:
 #   ansible-galaxy collection install -r ansible/requirements.yml
-#   ansible-playbook ansible/site.yml                  # cluster, monitoring, app
+#   ansible-playbook ansible/site.yml                  # cluster, monitoring, jenkins, app
 #   ansible-playbook ansible/site.yml --tags chaos     # automated self-healing test only
 #   ansible-playbook ansible/site.yml --tags app,chaos # redeploy + test, skip monitoring
 - name: KubeHeal environment
@@ -11,6 +11,8 @@
       tags: [cluster]
     - role: monitoring
       tags: [monitoring]
+    - role: jenkins
+      tags: [jenkins]
     - role: app
       tags: [app]
     - role: chaos_test

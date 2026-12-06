@@ -17,6 +17,11 @@ kps_chart_version: "94.4.1"
 grafana_nodeport: 30300
 prometheus_nodeport: 30900
 
+# --- jenkins ------------------------------------------------------------------
+jenkins_image: kubeheal-jenkins
+jenkins_container: kubeheal-jenkins
+jenkins_port: 8090          # set in jenkins/Dockerfile (JENKINS_OPTS); the app owns 8080
+
 # --- app ----------------------------------------------------------------------
 app_image_repo: docker.io/sl1ngsh0t/kubeheal
 # local    = docker build from this checkout + `minikube image load` (no registry needed)

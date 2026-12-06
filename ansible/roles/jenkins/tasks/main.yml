@@ -1,0 +1,82 @@
+# Jenkins controller in Docker on :8090 (jenkins/Dockerfile), configured entirely by JCasC
+# (jenkins/casc.yaml): admin user, dockerhub-creds credential, and the `kubeheal` pipeline job
+# with Poll SCM. Idempotent: the image tag is a hash of jenkins/, so it only rebuilds on change.
+- name: Docker group of this host (the container joins it to use docker.sock)
+  ansible.builtin.getent:
+    database: group
+    key: docker
+
+- name: Host user (Jenkins runs as the same UID so it can read ~/.minikube keys)
+  ansible.builtin.set_fact:
+    host_uid: "{{ lookup('ansible.builtin.pipe', 'id -u') }}"
+    host_gid: "{{ lookup('ansible.builtin.pipe', 'id -g') }}"
+    host_home: "{{ lookup('ansible.builtin.env', 'HOME') }}"
+
+- name: Jenkins image tag = hash of jenkins/ (rebuild only when it changes)
+  ansible.builtin.set_fact:
+    jenkins_tag: >-
+      {{ (lookup('ansible.builtin.file', repo_root ~ '/jenkins/Dockerfile')
+          ~ lookup('ansible.builtin.file', repo_root ~ '/jenkins/plugins.txt')
+          ~ lookup('ansible.builtin.file', repo_root ~ '/jenkins/casc.yaml')) | hash('sha1') | truncate(12, true, '') }}
+
+- name: Build {{ jenkins_image }}
+  community.docker.docker_image_build:
+    name: "{{ jenkins_image }}"
+    tag: "{{ jenkins_tag }}"
+    path: "{{ repo_root }}/jenkins"
+    rebuild: never
+
+# Secrets: never in git. The admin password is generated once into .secrets/ (gitignored).
+# Docker Hub credentials are optional and come from the repo's .env (gitignored):
+#   DOCKERHUB_USER=sl1ngsh0t
+#   DOCKERHUB_TOKEN=dckr_pat_...
+- name: Read .env if present
+  ansible.builtin.set_fact:
+    dotenv: >-
+      {{ dict(lookup('ansible.builtin.file', repo_root ~ '/.env', errors='ignore') | default('', true)
+              | split('\n') | select('match', '^[A-Z_]+=') | map('split', '=', 1)) }}
+  no_log: true
+
+- name: Choose how Jenkins ships images
+  ansible.builtin.set_fact:
+    jenkins_image_source: "{{ 'registry' if dotenv.DOCKERHUB_TOKEN | default('') else 'local' }}"
+
+- name: Start the Jenkins container
+  community.docker.docker_container:
+    name: "{{ jenkins_container }}"
+    image: "{{ jenkins_image }}:{{ jenkins_tag }}"
+    state: started
+    restart_policy: unless-stopped
+    network_mode: host          # reach minikube's API (192.168.49.2) and its NodePorts
+    user: "{{ host_uid }}:{{ host_gid }}"
+    groups: ["{{ getent_group.docker[1] }}"]
+    memory: 1536m
+    env:
+      JENKINS_ADMIN_PASSWORD: "{{ lookup('ansible.builtin.password', repo_root ~ '/.secrets/jenkins-admin-password', chars=['ascii_letters', 'digits'], length=20) }}"
+      DOCKERHUB_USER: "{{ dotenv.DOCKERHUB_USER | default('unset') }}"
+      DOCKERHUB_TOKEN: "{{ dotenv.DOCKERHUB_TOKEN | default('unset') }}"
+      IMAGE_SOURCE: "{{ jenkins_image_source }}"
+      JENKINS_CONTAINER: "{{ jenkins_container }}"   # Jenkinsfile: docker run --volumes-from
+      KUBECONFIG: "{{ host_home }}/.kube/config"
+      MINIKUBE_HOME: "{{ host_home }}/.minikube"
+    volumes:
+      - "{{ jenkins_container }}-home:/var/jenkins_home"
+      - /var/run/docker.sock:/var/run/docker.sock
+      # Same absolute paths as on the host: the kubeconfig points at cert files by absolute path.
+      - "{{ host_home }}/.kube:{{ host_home }}/.kube"
+      - "{{ host_home }}/.minikube:{{ host_home }}/.minikube"
+  no_log: true
+
+- name: Wait for Jenkins to answer on :{{ jenkins_port }}
+  ansible.builtin.uri:
+    url: "http://localhost:{{ jenkins_port }}/login"
+  register: jenkins_login
+  until: jenkins_login.status == 200
+  retries: 60
+  delay: 3
+
+- name: Where to find Jenkins
+  ansible.builtin.debug:
+    msg:
+      - "Jenkins:  http://localhost:{{ jenkins_port }}  (user: admin, password in .secrets/jenkins-admin-password)"
+      - "Job:      kubeheal (Poll SCM H/2 * * * *), image source: {{ jenkins_image_source }}"
